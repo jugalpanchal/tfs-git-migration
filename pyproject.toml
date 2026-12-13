@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tfs-git-migration"
-version = "0.1.1"
-description = "Read-only TFVC export, Git conversion and per-changeset verification"
+version = "0.2.0"
+description = "Archive TFVC or native Git history, map identities and verify Git migrations"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

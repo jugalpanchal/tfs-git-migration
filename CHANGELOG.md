@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Select native Git with a repository URL or use an existing local mirror.
+- Preserve source refs in a checksummed Git bundle and restore it before conversion.
+- Map author, committer and tagger identities with a verifiable commit map.
+- Review historical blobs for possible credentials and external dependencies.
+
 ## 0.1.1
 
 - Follow TFVC continuation tokens when a changeset spans multiple pages.
