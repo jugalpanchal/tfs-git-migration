@@ -30,7 +30,16 @@ class Config:
                     or parts.password is not None or (parts.scheme == "https" and parts.username is not None)
                     or parts.query or parts.fragment or any(c.isspace() for c in url)):
                 raise ValueError("Use an HTTPS or SSH Git URL without embedded secrets")
-            return GitConfig(url, archive, target, data.get("authors", {}),
+            authors = data.get("authors", {})
+            if "authors" in data and (not isinstance(authors, dict) or not authors):
+                raise ValueError("Provide Git identity mappings or omit the authors table")
+            for key, identity in authors.items():
+                if not key.strip() or not isinstance(identity, dict) or not all(
+                    isinstance(identity.get(field), str) and identity[field].strip()
+                    for field in ("name", "email")
+                ):
+                    raise ValueError("Each Git identity needs a source, name and email")
+            return GitConfig(url, archive, target, authors,
                              data.get("expected_head"), data.get("expected_commits"),
                              data.get("default_branch"))
         url = data["collection"].rstrip("/")

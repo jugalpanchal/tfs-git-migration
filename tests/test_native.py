@@ -68,6 +68,15 @@ email = "new@example.org"
             with self.assertRaises(ValueError):
                 Config.load(self.config)
 
+    def test_identity_mapping_must_be_deliberate(self):
+        base = self.config.read_text().split("[authors.")[0]
+        for invalid in ("authors = false", "[authors]", '[authors.old]\nname = "Incomplete"'):
+            self.config.write_text(base + invalid)
+            with self.assertRaises(ValueError):
+                Config.load(self.config)
+        self.config.write_text(base)
+        self.assertEqual(Config.load(self.config).authors, {})
+
     def test_merge_tags_dates_and_fresh_clone(self):
         from tfs_git_migration import git_history
         git(self.src, "checkout", "-qb", "feature")
