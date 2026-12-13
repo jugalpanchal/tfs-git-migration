@@ -171,3 +171,15 @@ email = "new@example.org"
             self.assertFalse(self.cfg.target.exists())
             result = run("migrate")
             self.assertEqual(result, run("verify", "--repo", str(self.cfg.target)))
+
+    def test_temporary_mirrors_are_removed_even_on_failure(self):
+        before = git_archive.refs(self.src)
+        with git_archive.mirror(self.src) as repo:
+            self.assertTrue(repo.is_dir())
+        self.assertFalse(repo.parent.exists())
+
+        with self.assertRaisesRegex(RuntimeError, "interrupted review"):
+            with git_archive.mirror(self.src) as repo:
+                raise RuntimeError("interrupted review")
+        self.assertFalse(repo.parent.exists())
+        self.assertEqual(git_archive.refs(self.src), before)

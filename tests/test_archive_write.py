@@ -73,3 +73,9 @@ class ArchiveWriteTest(unittest.TestCase):
         self.assertIn("Stopped: replace failed", errors.getvalue())
         self.assertIn(str(leftover), errors.getvalue())
         self.assertIn("delete denied", errors.getvalue())
+
+    def test_interrupted_replace_cleans_up_and_propagates(self):
+        with patch.object(archive.os, "replace", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                archive.write(self.report, b"interrupted")
+        self.assertEqual(list(self.root.iterdir()), [self.other])
