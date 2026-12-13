@@ -1,9 +1,11 @@
+from contextlib import redirect_stderr
+from io import StringIO
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from tfs_git_migration import archive
+from tfs_git_migration import archive, cli
 
 
 class ArchiveWriteTest(unittest.TestCase):
@@ -53,3 +55,21 @@ class ArchiveWriteTest(unittest.TestCase):
                     archive.write(self.report, b"new")
         self.assertIs(raised.exception, failure)
         self.assertIn("delete denied", raised.exception.__notes__[0])
+
+    def test_cli_reports_both_failures_and_the_leftover_path(self):
+        def save_report(*args):
+            archive.save(self.report, {"example": True})
+
+        with (
+            patch("sys.argv", ["app", "verify", "--config", "config.toml"]),
+            patch.object(cli.Config, "load"),
+            patch.object(cli, "verify", side_effect=save_report),
+            patch.object(archive.os, "replace", side_effect=OSError("replace failed")),
+            patch.object(archive.os, "unlink", side_effect=PermissionError("delete denied")),
+            redirect_stderr(StringIO()) as errors,
+        ):
+            self.assertEqual(cli.main(), 1)
+        leftover, = set(self.root.iterdir()) - {self.other}
+        self.assertIn("Stopped: replace failed", errors.getvalue())
+        self.assertIn(str(leftover), errors.getvalue())
+        self.assertIn("delete denied", errors.getvalue())

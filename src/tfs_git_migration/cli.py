@@ -54,5 +54,7 @@ def main():
             print(json.dumps(verify(cfg, args.repo or cfg.target), indent=2))
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError, EOFError) as exc:
         print(f"Stopped: {exc}", file=sys.stderr)
+        for note in getattr(exc, "__notes__", ()):
+            print(note, file=sys.stderr)
         return 1
     return 0
