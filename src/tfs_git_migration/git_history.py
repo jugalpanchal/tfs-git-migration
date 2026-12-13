@@ -96,11 +96,22 @@ def plan(repo, cfg, original, *, write=False):
 def check(repo, expected):
     git(repo, "fsck", "--full", "--strict")
     actual = refs(repo)
-    for ref, oid in expected["refs"].items():
-        # A normal clone checks out one local branch and tracks others remotely.
-        remote = ref.replace("refs/heads/", "refs/remotes/origin/", 1)
-        if actual.get(ref, actual.get(remote)) != oid:
-            raise ValueError(f"Different or missing ref {ref}")
+    # A fresh clone tracks all branches remotely and checks out only one.
+    # Check both copies when a branch has a local and a remote ref.
+    seen = set()
+    for ref, oid in actual.items():
+        key = ref
+        if ref == "refs/remotes/origin/HEAD":
+            key = expected["head"]
+        elif ref.startswith("refs/remotes/origin/"):
+            key = "refs/heads/" + ref.removeprefix("refs/remotes/origin/")
+        if expected["refs"].get(key) != oid:
+            raise ValueError(f"Unexpected ref or different tip {ref}")
+        if ref != "refs/remotes/origin/HEAD":
+            seen.add(key)
+    missing = expected["refs"].keys() - seen
+    if missing:
+        raise ValueError(f"Different or missing ref {min(missing)}")
     if git(repo, "symbolic-ref", "HEAD").decode().strip() != expected["head"]:
         raise ValueError("Default branch mismatch")
     reachable = set(git(repo, "rev-list", "--all").decode().splitlines())

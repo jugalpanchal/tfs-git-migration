@@ -95,6 +95,14 @@ email = "new@example.org"
         clone = self.root / "clone"
         git(self.root, "clone", "-q", "--no-local", str(target), str(clone))
         self.assertEqual(git_history.verify(self.cfg, clone), result)
+        git(clone, "tag", "unplanned")
+        with self.assertRaisesRegex(ValueError, "Unexpected ref"):
+            git_history.verify(self.cfg, clone)
+        git(clone, "tag", "-d", "unplanned")
+        git(clone, "update-ref", "refs/remotes/origin/main", "HEAD^")
+        with self.assertRaisesRegex(ValueError, "different tip"):
+            git_history.verify(self.cfg, clone)
+        git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
         git(clone, "tag", "-d", "v1")
         with self.assertRaisesRegex(ValueError, "missing ref"):
             git_history.verify(self.cfg, clone)
