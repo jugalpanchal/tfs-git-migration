@@ -14,6 +14,27 @@ Use Python 3.11+ and a recent Git. From a checkout, install with
 from the checkout root, set `export PYTHONPATH="$PWD/src"` and replace
 `tfs-git-migration` with `python3 -m tfs_git_migration` below.
 
+## Temporary files and cleanup
+
+You do not need to create or clean up a separate working folder for a normal
+migration. Keep the configured `archive` for recovery and the `target` checkout
+for your migrated code. Any mirror you supply with `--source` and any clones
+you create manually remain under your control.
+
+- **Git mirrors.** The utility uses temporary copies in the system temporary
+  directory to verify backups and rewrite history without changing the source.
+  It removes these copies on completion and when an exception ends the operation.
+- **Reports, manifests and TFVC file objects.** The utility writes a temporary
+  file beside the destination and closes it before replacing the destination.
+  If writing or replacing fails, the previous file stays intact and the utility
+  removes its temporary file. If removal also fails, the command reports the
+  original error and the path that needs attention.
+
+A forced process termination or power loss can prevent cleanup. Check that the
+command has stopped before removing any leftover file. Keep completed TFVC
+snapshots for retries. If a native Git export stopped while copying
+`original.bundle`, use a new archive directory for the retry.
+
 ## Native Git
 
 Copy the [Git example](examples/git.example.toml) to a private project folder
