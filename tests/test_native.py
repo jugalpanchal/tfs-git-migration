@@ -129,3 +129,26 @@ email = "new@example.org"
         with self.assertRaisesRegex(ValueError, "LFS"):
             git_history.migrate(self.cfg)
         self.assertFalse(self.cfg.target.exists())
+
+    def test_offline_cli(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        import json
+        from unittest.mock import patch
+        from tfs_git_migration.cli import main
+
+        def run(command, *flags):
+            args = ["app", command, "--config", str(self.config), *flags]
+            with patch("sys.argv", args), redirect_stdout(StringIO()) as output:
+                self.assertEqual(main(), 0)
+            return json.loads(output.getvalue())
+
+        with patch("tfs_git_migration.cli.credentials", side_effect=AssertionError):
+            info = run("inspect", "--source", str(self.src))
+            self.assertEqual(info["commits"], 1)
+            self.assertFalse(self.cfg.archive.exists())
+            run("export", "--source", str(self.src))
+            self.assertEqual(run("migrate", "--dry-run")["review"], [])
+            self.assertFalse(self.cfg.target.exists())
+            result = run("migrate")
+            self.assertEqual(result, run("verify", "--repo", str(self.cfg.target)))
