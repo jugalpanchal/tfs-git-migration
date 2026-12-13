@@ -4,6 +4,7 @@ import re
 
 from .archive import read, save
 from .git_archive import refs, restore
+from .git_review import review
 from .migration import git
 
 
@@ -111,9 +112,12 @@ def check(repo, expected):
 
 def migrate(cfg, dry_run=False):
     with restore(cfg) as (repo, original):
+        report = review(cfg, repo)
+        if not dry_run and report["external_or_large"]:
+            raise ValueError("Review submodules, LFS or oversized blobs in preflight.json")
         expected = plan(repo, cfg, original, write=not dry_run)
         if dry_run:
-            return {"commits": len(expected["commits"]), "refs": expected["refs"],
+            return {**report, "commits": len(expected["commits"]), "refs": expected["refs"],
                     "default_branch": expected["head"]}
         # Change refs only in the disposable bare restoration, then transfer
         # reachable objects into an independent checkout with no Azure remote.

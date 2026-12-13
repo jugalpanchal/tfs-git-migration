@@ -112,3 +112,20 @@ email = "new@example.org"
         (cfg.archive / "mapping.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "mapping mismatch"):
             git_history.verify(cfg, cfg.target)
+
+    def test_deleted_secret_and_external_content(self):
+        from tfs_git_migration import git_history
+        (self.src / "connection.config").write_bytes("Pwd=example-only;".encode("utf-16"))
+        git(self.src, "add", "connection.config")
+        self.commit("config")
+        git(self.src, "rm", "-q", "connection.config")
+        (self.src / "pointer").write_bytes(b"version https://git-lfs.github.com/spec/v1\n")
+        git(self.src, "add", "pointer")
+        self.commit("remove config")
+        git_archive.export(self.cfg, self.src)
+        result = git_history.migrate(self.cfg, True)
+        self.assertEqual(result["review"][0][1], "connection.config")
+        self.assertNotIn("example-only", (self.cfg.archive / "preflight.json").read_text())
+        with self.assertRaisesRegex(ValueError, "LFS"):
+            git_history.migrate(self.cfg)
+        self.assertFalse(self.cfg.target.exists())
