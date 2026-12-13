@@ -67,3 +67,48 @@ email = "new@example.org"
             self.config.write_text(raw.replace(self.cfg.repository, value))
             with self.assertRaises(ValueError):
                 Config.load(self.config)
+
+    def test_merge_tags_dates_and_fresh_clone(self):
+        from tfs_git_migration import git_history
+        git(self.src, "checkout", "-qb", "feature")
+        self.commit("Feature")
+        git(self.src, "checkout", "-q", "master")
+        self.commit("Main")
+        git(self.src, "merge", "--no-ff", "-m", "Merge", "feature", env=self.env)
+        git(self.src, "tag", "latest")
+        git(self.src, "tag", "-a", "v1", "-m", "Version 1", env=self.env)
+        source = git_archive.export(self.cfg, self.src)
+        target = self.cfg.target
+        self.assertEqual(git_history.migrate(self.cfg, True)["commits"], 4)
+        self.assertFalse(target.exists())
+        result = git_history.migrate(self.cfg)
+        self.assertEqual(result["verified_commits"], 4)
+        self.assertEqual(git(target, "remote"), b"")
+        self.assertEqual(git(target, "branch", "--show-current"), b"main\n")
+        self.assertEqual(git(target, "log", "--format=%T %at %ct %s"),
+                         git(self.src, "log", "--format=%T %at %ct %s"))
+        self.assertEqual(git(target, "log", "--all", "--format=%an %ae %cn %ce"),
+                         b"mapped new@example.org mapped new@example.org\n"*4)
+        self.assertIn(b"1324000000 -0530", git(target, "cat-file", "commit", "HEAD"))
+        self.assertIn(b"tagger mapped <new@example.org>", git(target, "cat-file", "tag", "v1"))
+        self.assertEqual(git_archive.refs(self.src), source["refs"])
+        clone = self.root / "clone"
+        git(self.root, "clone", "-q", "--no-local", str(target), str(clone))
+        self.assertEqual(git_history.verify(self.cfg, clone), result)
+        git(clone, "tag", "-d", "v1")
+        with self.assertRaisesRegex(ValueError, "missing ref"):
+            git_history.verify(self.cfg, clone)
+
+    def test_unmapped_and_unchanged(self):
+        from tfs_git_migration import git_history
+        original = git_archive.export(self.cfg, self.src)
+        with self.assertRaisesRegex(ValueError, "Unmapped"):
+            git_history.migrate(replace(self.cfg, authors={"another": {}}))
+        cfg = replace(self.cfg, authors={}, default_branch=None)
+        git_history.migrate(cfg)
+        self.assertEqual(git_archive.refs(cfg.target), original["refs"])
+        with self.assertRaises(FileExistsError):
+            git_history.migrate(cfg)
+        (cfg.archive / "mapping.json").write_text("{}")
+        with self.assertRaisesRegex(ValueError, "mapping mismatch"):
+            git_history.verify(cfg, cfg.target)
