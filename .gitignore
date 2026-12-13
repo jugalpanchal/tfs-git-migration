@@ -1,0 +1,10 @@
+__pycache__/
+*.egg-info/
+.venv/
+dist/
+build/
+.DS_Store
+.env*
+config.toml
+*.bundle
+archive/

@@ -1,0 +1,10 @@
+collection = "https://dev.azure.com/example"
+project = "Samples"
+archive = "./archive"
+target = "./samples-git"
+# Optional guard against missing changesets
+# expected_changesets = [2, 7, 8]
+
+[authors."Example Developer"]
+name = "example-dev"
+email = "dev@example.org"
