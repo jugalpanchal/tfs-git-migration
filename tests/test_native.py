@@ -139,9 +139,11 @@ email = "new@example.org"
         (self.src / "pointer").write_bytes(b"version https://git-lfs.github.com/spec/v1\n")
         git(self.src, "add", "pointer")
         self.commit("remove config")
+        git(self.src, "tag", "-a", "archived", "-m", "pwd=example-only", env=self.env)
         git_archive.export(self.cfg, self.src)
         result = git_history.migrate(self.cfg, True)
-        self.assertEqual(result["review"][0][1], "connection.config")
+        self.assertEqual({entry[1] for entry in result["review"]},
+                         {"connection.config", "tag metadata"})
         self.assertNotIn("example-only", (self.cfg.archive / "preflight.json").read_text())
         with self.assertRaisesRegex(ValueError, "LFS"):
             git_history.migrate(self.cfg)

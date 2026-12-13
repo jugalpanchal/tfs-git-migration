@@ -22,6 +22,11 @@ def review(cfg, repo):
     flagged_paths = set()
     findings = []
     incomplete = []
+    tags = git(repo, "for-each-ref", "--format=%(objecttype) %(objectname)", "refs/tags")
+    for row in sorted(set(tags.decode().splitlines())):
+        kind, oid = row.split()
+        if kind == "tag" and sensitive(git(repo, "cat-file", "tag", oid)):
+            findings.append([oid, "tag metadata"])
     for commit in git(repo, "rev-list", "--all").decode().splitlines():
         if sensitive(git(repo, "cat-file", "commit", commit)):
             findings.append([commit, "commit metadata"])
