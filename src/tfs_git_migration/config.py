@@ -20,6 +20,19 @@ class Config:
     def load(cls, filename):
         path = Path(filename).resolve()
         data = tomllib.loads(path.read_text(encoding="utf-8"))
+        archive, target = output_paths(path, data)
+        if "repository" in data:
+            if "collection" in data or "project" in data:
+                raise ValueError("Choose a Git repository or a TFVC collection and project")
+            url = data["repository"]
+            parts = urlsplit(url)
+            if (parts.scheme not in ("https", "ssh") or not parts.hostname
+                    or parts.password is not None or (parts.scheme == "https" and parts.username is not None)
+                    or parts.query or parts.fragment or any(c.isspace() for c in url)):
+                raise ValueError("Use an HTTPS or SSH Git URL without embedded secrets")
+            return GitConfig(url, archive, target, data.get("authors", {}),
+                             data.get("expected_head"), data.get("expected_commits"),
+                             data.get("default_branch"))
         url = data["collection"].rstrip("/")
         parts = urlsplit(url)
         if (parts.scheme != "https" or not parts.hostname or parts.username is not None
@@ -31,10 +44,6 @@ class Config:
             root == "$/" + project or root.startswith("$/" + project + "/")
         ):
             raise ValueError("Root must be inside the selected project")
-        archive, target = [(path.parent / Path(data[k]).expanduser()).resolve()
-                           for k in ("archive", "target")]
-        if target.is_relative_to(archive) or archive.is_relative_to(target):
-            raise ValueError("Archive and repository must be separate")
         return cls(url, project, root, archive, target, data.get("authors", {}),
                    tuple(data.get("expected_changesets", [])), data.get("api", "7.1"))
 
@@ -51,3 +60,26 @@ class Config:
                     raise ValueError("Invalid Git identity")
                 return name, email
         raise ValueError("Unmapped contributor. Review the local inventory and configure authors.")
+
+
+def output_paths(path, data):
+    archive, target = [(path.parent / Path(data[k]).expanduser()).resolve()
+                       for k in ("archive", "target")]
+    if target.is_relative_to(archive) or archive.is_relative_to(target):
+        raise ValueError("Archive and repository must be separate")
+    return archive, target
+
+
+@dataclass(frozen=True)
+class GitConfig:
+    repository: str
+    archive: Path
+    target: Path
+    authors: dict
+    expected_head: str | None = None
+    expected_commits: int | None = None
+    default_branch: str | None = None
+
+    @property
+    def bundle(self):
+        return self.archive / "original.bundle"
