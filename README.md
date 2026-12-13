@@ -106,3 +106,52 @@ to repeat the check at any time. Each commit retains the comment and a
 `TFVC-Changeset` trailer. Git stores both dates in UTC to whole seconds.
 The local inventory preserves the original timestamp and the manifests
 retain empty directory names.
+
+## 5. Check a fresh clone and a backup
+
+After review, create an empty private repository and confirm its visibility.
+The examples use the paths from the sample config. Replace `OWNER/REPO`
+with your own destination before running them.
+
+```sh
+repo="../tfvc-export/samples-git"
+remote="git@github.com:OWNER/REPO.git"
+git -C "$repo" remote add origin "$remote"
+git -C "$repo" push -u origin main
+git clone --branch main "$remote" ../tfvc-export/fresh-clone
+tfs-git-migration verify --config "$config" --repo ../tfvc-export/fresh-clone
+```
+
+The verification report is written to `archive/reports/verification.json`.
+The changeset-to-commit mapping is in `archive/reports/changesets.json`.
+
+| Field | How to read it |
+| --- | --- |
+| `verified_changesets` | Should match the reviewed source count. |
+| `file_versions_checked` | Sum of the file counts across snapshots. Unchanged files count once per snapshot. |
+| `last_imported_commit` | Last original changeset in Git, before any follow-up commits. |
+| `additional_commits` | Later commits outside the imported history. Review these separately. |
+
+To test offline recovery, create a standalone bundle and restore it into a
+new directory. Keep the private archive, configuration and reports separately.
+A Git bundle contains only Git objects and references.
+
+```sh
+bundle="$PWD/../tfvc-export/samples.bundle"
+git -C "$repo" bundle create "$bundle" HEAD refs/heads/main
+git -C "$repo" bundle verify "$bundle"
+git clone -b main "$bundle" ../tfvc-export/restored
+tfs-git-migration verify --config "$config" --repo ../tfvc-export/restored
+```
+
+## How it works
+
+| Module | Responsibility |
+| --- | --- |
+| [cli.py](src/tfs_git_migration/cli.py) | Dispatch the four commands and report errors. |
+| [config.py](src/tfs_git_migration/config.py) | Validate paths and resolve Git identities. |
+| [tfvc.py](src/tfs_git_migration/tfvc.py) | Read metadata, follow paginated changes and fetch file bytes. |
+| [archive.py](src/tfs_git_migration/archive.py) | Store file contents by SHA-256 and check snapshot manifests. |
+| [migration.py](src/tfs_git_migration/migration.py) | Construct Git trees and verify commits, parents and file bytes. |
+
+See [Contributing](CONTRIBUTING.md) for tests and fixture guidelines.
