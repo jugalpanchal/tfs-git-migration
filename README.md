@@ -1,61 +1,108 @@
 # tfs-git-migration
 
-Export a Team Foundation Version Control (TFVC) tree and turn each changeset
-into a Git commit. Check every file version, timestamp, message and mapped
-identity against the export, including after cloning from a remote.
+Convert one Team Foundation Version Control (TFVC) tree into a local Git
+repository. Each changeset becomes one commit on `main`, including check-ins
+that only created folders. The tool uses HTTPS GET requests to read TFVC.
+Publishing to a remote is a separate step.
 
-This early release targets small, linear histories. It reads the TFVC REST
-API over HTTPS. It never writes to TFVC or publishes a repository.
+Use this for small, linear histories. For a monorepo, export the common
+project root once. A changeset that touched multiple folders then stays
+together. Read [coverage and recovery](docs/coverage.md) before migrating
+branches, labels, renamed roots or large binary collections.
 
-## Quick start
+## 1. Prepare a checkout
 
-Use Python 3.11+ and a recent Git with support for `git init -b`. There are
-no third-party runtime dependencies. From the checkout, install in a virtual
-environment with `python -m pip install .`. For a no-install run, change to
-`src` and substitute `python -m tfs_git_migration` for the command below.
-
-1. Copy [the example](examples/config.example.toml) outside this repository.
-   Choose separate archive and target directories. Relative paths resolve
-   from the configuration file. The Git target must be new.
-2. Set the collection URL and project. The default root is the whole project.
-   An optional `root` selects a folder such as `$/Samples/Utilities`.
-   The default API version is 7.1. Use `api` to override it for a compatible server.
-3. Run the following commands from a terminal. Use an absolute path in place of
-   `config.toml` if it is in another directory.
+Use Python 3.11 or newer and Git with `git init -b` support. The examples
+below use a POSIX shell and start at the root of this checkout.
 
 ```sh
-tfs-git-migration inspect --config config.toml
-tfs-git-migration export --config config.toml
-tfs-git-migration migrate --dry-run --config config.toml
-tfs-git-migration migrate --config config.toml
-tfs-git-migration verify --config config.toml
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+tfs-git-migration --help
+mkdir -p ../tfvc-export
+cp -n examples/config.example.toml ../tfvc-export/config.toml
+config="../tfvc-export/config.toml"
 ```
 
-The first two commands prompt privately for a short-lived, organization-scoped
-Azure DevOps PAT with Code Read access. Export includes inspection, so you can
-skip the separate inspect command. For automation the client also accepts
-TFVC_BEARER, TFVC_PAT or TFVC_PAT_FILE, in that order. Keep credentials out
-of shell history, configuration, version control and synchronized storage.
-Use only a trusted HTTPS endpoint. Redirects are refused.
+To skip installation, set `export PYTHONPATH="$PWD/src"` at the repository
+root and replace `tfs-git-migration` with `python3 -m tfs_git_migration`
+in each command. No third-party runtime libraries are needed.
 
-Review the inventory and configure each author and check-in identity before
-migration. Keys match an identity ID, unique name or display name in that order.
-Prefer IDs to avoid ambiguity. Unknown identities stop conversion. Pin
-`expected_changesets` to an independently reviewed list to detect omissions.
-TFVC numbers can have gaps.
+## 2. Choose the source and Git identities
 
-## What to review before publishing
+Edit the copied TOML file. Replace the example organization, project and
+contributor. Paths resolve from the config file's directory. Keep the archive
+outside Git and choose a target directory that does not yet exist.
 
-- Inspect `reports/preflight.json`. The dry run writes a report but creates
-  no Git repository. Its heuristic scan can miss credentials. Review historical
-  content, large binaries and workflows before pushing to a private remote.
-- Compare the inventory with the source UI. Missing permissions may hide items.
-  The tool stops on detected branches, labels, cross-root changes and incomplete
-  responses. See [coverage and recovery](docs/coverage.md).
-- After publishing separately, make a fresh clone and run
-  `tfs-git-migration verify --config config.toml --repo /path/to/clone`.
-  A successful check covers the imported prefix of main. Later commits are
-  counted separately.
+```toml
+collection = "https://dev.azure.com/example"
+project = "Samples"
+archive = "./archive"
+target = "./samples-git"
+# root = "$/Samples/Utilities"
+# expected_changesets = [2, 7, 8]
 
-Keep the archive private. It contains historical source, deleted files,
-original identities, comments and work item references. Never commit it.
+[authors."Example Developer"]
+name = "example-dev"
+email = "dev@example.org"
+```
+
+The root defaults to `$/Samples` in this example. To select a subfolder,
+uncomment `root`. The REST API version defaults to 7.1. To override it, set
+`api` above the first author table.
+
+## 3. Export with read-only access
+
+```sh
+tfs-git-migration export --config "$config"
+```
+
+Enter a short-lived, organization-scoped Azure DevOps **Code → Read** PAT at
+the hidden prompt. Use a trusted HTTPS collection URL. The utility does not
+store the token. For automation it accepts `TFVC_BEARER`, `TFVC_PAT` or
+`TFVC_PAT_FILE` in that order. Keep secrets out of shell history, TOML, logs
+and synced folders. The exported files and original identity data are private.
+
+For metadata alone, run `tfs-git-migration inspect --config "$config"` first.
+Export already includes this step. A project with changesets 2, 7 and 8
+might report the following progress.
+
+```text
+[1/3] C2: files=0, folders=0
+[2/3] C7: files=4, folders=1
+[3/3] C8: files=4, folders=2
+Export complete
+```
+
+Wait for **Export complete**. The final step rechecks the source changeset
+list and writes `archive/complete.json`. A zero-file first snapshot is valid.
+After an interrupted download, rerun export with the same configuration.
+
+Compare `archive/inventory.json` with the path history in Azure DevOps.
+IDs may have gaps. To guard against omissions, set `expected_changesets`
+to the independently reviewed list. Add a separate author table for each
+author and check-in identity. The lookup order is ID, unique name, then
+display name. Prefer IDs when names overlap. Unmapped identities stop conversion.
+
+## 4. Review, migrate and verify offline
+
+```sh
+tfs-git-migration migrate --dry-run --config "$config"
+```
+
+Review `archive/reports/preflight.json` before continuing. Investigate each
+flagged file at the indicated changeset. The heuristic scan can miss secrets,
+and findings do not block conversion. Branches or labels require a separate
+migration plan. Dry runs write the report without creating the Git target.
+
+```sh
+tfs-git-migration migrate --config "$config"
+tfs-git-migration verify --config "$config"
+```
+
+Migration automatically verifies the new repository. Use the second command
+to repeat the check at any time. Each commit retains the comment and a
+`TFVC-Changeset` trailer. Git stores both dates in UTC to whole seconds.
+The local inventory preserves the original timestamp and the manifests
+retain empty directory names.
