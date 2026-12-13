@@ -76,7 +76,8 @@ def export(cfg, client):
     inventory = inspect(cfg, client)
     cache = {}
     snapshots = []
-    for change in inventory["changesets"]:
+    changesets = inventory["changesets"]
+    for index, change in enumerate(changesets, start=1):
         number = change["changesetId"]
         changed = {row["item"]["path"]: row["item"] for row in change.get("changes", [])
                    if row.get("item") and "delete" not in row.get("changeType", "").lower()}
@@ -142,7 +143,8 @@ def export(cfg, client):
         else:
             save(path, snapshot)
         snapshots.append(sha256(path.read_bytes()).hexdigest())
-        print(f"C{number}: {len(files)} files, {len(folders)} folders", flush=True)
+        print(f"[{index}/{len(changesets)}] C{number}: files={len(files)}, folders={len(folders)}",
+              flush=True)
     if inventory["ids"] != client.history():
         raise ValueError("Source history changed during export")
     save(cfg.archive / "complete.json", {"inventory": sha256((cfg.archive / "inventory.json").read_bytes()).hexdigest(),

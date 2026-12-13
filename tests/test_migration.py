@@ -1,6 +1,8 @@
 import base64
+from contextlib import redirect_stdout
 from dataclasses import replace
 from hashlib import md5
+from io import StringIO
 from pathlib import Path
 import subprocess
 import tempfile
@@ -88,6 +90,14 @@ class MigrationTest(unittest.TestCase):
         self.assertEqual(result, verify(self.cfg, clone))
         with self.assertRaises(FileExistsError):
             migrate(self.cfg)
+
+    def test_progress_counts_snapshots_across_changeset_gaps(self):
+        with redirect_stdout(StringIO()) as output:
+            self.export()
+        lines = output.getvalue().splitlines()
+        self.assertEqual(lines[0], "[1/5] C2: files=0, folders=1")
+        self.assertEqual(lines[-1], "[5/5] C21: files=1, folders=2")
+        self.assertEqual(len(lines), 5)
 
     def test_resume(self):
         self.export()
