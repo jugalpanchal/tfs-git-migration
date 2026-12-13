@@ -10,9 +10,21 @@ import unicodedata
 
 def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as file:
-        file.write(data)
-    os.replace(file.name, path)
+    # Close before replacing so the same-directory rename works on Windows too.
+    temporary = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    try:
+        with temporary:
+            temporary.write(data)
+        os.replace(temporary.name, path)
+    except BaseException as error:
+        # Clean up even on Ctrl+C, without masking the original failure.
+        try:
+            os.unlink(temporary.name)
+        except FileNotFoundError:
+            pass
+        except OSError as cleanup_error:
+            error.add_note(f"Could not remove temporary file {temporary.name}: {cleanup_error}")
+        raise
 
 
 def save(path, obj):
