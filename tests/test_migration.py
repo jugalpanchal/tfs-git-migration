@@ -179,7 +179,9 @@ class MigrationTest(unittest.TestCase):
 
     def test_paged_history(self):
         client = Client(self.cfg, "Bearer test")
-        client.get = Mock(side_effect=[{"value": [{"changesetId": n} for n in range(101, 1, -1)]},
-                                       {"value": [{"changesetId": 1}]}])
+        client._request = Mock(side_effect=[
+            ({"value": [{"changesetId": n} for n in range(101, 1, -1)]}, None),
+            ({"value": [{"changesetId": 1}]}, None),
+        ])
         self.assertEqual(client.history(), list(range(1, 102)))
-        self.assertEqual(client.get.call_args.args[1]["$skip"], 100)
+        self.assertEqual(client._request.call_args.args[1]["$skip"], 100)

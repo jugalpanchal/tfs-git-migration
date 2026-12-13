@@ -1,6 +1,7 @@
 """HTTPS GET requests only. Credentials never go in URLs, files or logs."""
 import base64
 import getpass
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -43,6 +44,12 @@ class Client:
         self._auth = auth
 
     def get(self, resource, params, *, binary=False, scoped=True):
+        data, token = self._request(resource, params, binary=binary, scoped=scoped)
+        if token:
+            raise ValueError(f"Partial {resource} result. Refusing incomplete export")
+        return data
+
+    def _request(self, resource, params, *, binary=False, scoped=True):
         cfg = self.config
         project = "/" + quote(cfg.project, safe="") if scoped else ""
         query = urlencode({**params, "api-version": cfg.api})
@@ -56,36 +63,53 @@ class Client:
                 with self.opener.open(request, timeout=90) as response:
                     if response.status != 200:
                         raise ValueError("Incomplete response from TFVC")
-                    if response.headers.get("X-MS-ContinuationToken"):
-                        raise ValueError(f"Partial {resource} result. Refusing incomplete export")
+                    token = response.headers.get("X-MS-ContinuationToken")
                     kind = response.headers.get_content_type()
                     if binary:
                         if kind != "application/octet-stream" and not response.headers.get("Content-Disposition"):
                             raise ValueError("Expected a file download from TFVC")
-                        return response.read()
+                        return response.read(), token
                     if kind != "application/json":
                         raise ValueError("Expected JSON from TFVC. Check the URL and token")
-                    return json.load(response)
+                    return json.load(response), token
             except HTTPError as exc:
                 if exc.code not in (429, 500, 502, 503, 504) or attempt == 3:
                     raise ValueError(f"TFVC {resource} returned HTTP {exc.code}. Check URL, access and scope") from None
                 time.sleep(2 ** attempt)
 
     def pages(self, resource, params, *, scoped=True):
+        limit = 100
         offset = 0
-        first = None
+        token = None
+        seen_tokens = set()
+        seen_rows = set()
         while True:
-            result = self.get(resource, {**params, "$skip": offset, "$top": 100}, scoped=scoped)
+            # An offset alongside a cursor can skip changes on subsequent pages.
+            position = {"continuationToken": token} if token else {"$skip": offset}
+            result, next_token = self._request(
+                resource, {**params, "$top": limit, **position}, scoped=scoped
+            )
             rows = result["value"]
-            if not rows:
-                return
-            if first == rows[0]:
-                raise ValueError("TFVC ignored pagination")
-            first = rows[0]
-            yield from rows
+            if not isinstance(rows, list) or result.get("count", len(rows)) != len(rows):
+                raise ValueError(f"TFVC {resource} page count mismatch")
+            if not rows and (token or next_token):
+                raise ValueError(f"TFVC {resource} returned an empty continuation page")
+            if next_token:
+                if next_token in seen_tokens:
+                    raise ValueError(f"TFVC {resource} repeated continuation token")
+                seen_tokens.add(next_token)
+            for row in rows:
+                digest = sha256(json.dumps(row, sort_keys=True).encode()).digest()
+                if digest in seen_rows:
+                    raise ValueError(f"TFVC {resource} returned duplicate rows")
+                seen_rows.add(digest)
+                yield row
             offset += len(rows)
-            if len(rows) < 100:
+            # Once the server switches to cursors, a missing header ends the
+            # chain, even when the final page happens to be exactly full.
+            if not next_token and (token or len(rows) < limit):
                 return
+            token = next_token
 
     def history(self):
         params = {"searchCriteria.itemPath": self.config.root, "maxCommentLength": 65536}
