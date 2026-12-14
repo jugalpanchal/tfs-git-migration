@@ -14,6 +14,14 @@ For PowerShell, set `$env:PYTHONPATH = "src"` before running the same Python com
 Cover changes to export, identity mapping and verification with failure cases
 as well as a round trip through a fresh Git clone.
 
+## Release
+
+Push a tag matching the version in `pyproject.toml`, such as `v0.2.0`.
+The [release workflow](.github/workflows/release.yml) checks the source
+archive and wheel, then installs the wheel from TestPyPI before publishing
+the same files to PyPI. Configure Trusted Publishing for `release.yml` on
+both indexes with the matching environment (`testpypi` or `pypi`).
+
 ## Code map
 
 | Module | Responsibility |
