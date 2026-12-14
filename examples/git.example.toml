@@ -1,13 +1,14 @@
 repository = "https://dev.azure.com/example/Samples/_git/Samples"
 archive = "./archive"
-target = "../../samples"
-# Optional. Omit to keep the original branch name.
-default_branch = "main"
+target = "./samples-git"
+# Optional. Uncomment to rename the default branch in the destination.
+# default_branch = "main"
 # Pin both values after independent review.
 # expected_head = "0123456789abcdef0123456789abcdef01234567"
 # expected_commits = 12
 
-# Delete the entire authors table to keep original commit IDs.
-[authors."old@example.org"]
-name = "example-dev"
-email = "dev@example.org"
+# Optional. Uncomment and adapt these lines to map a source identity.
+# Omit the entire authors table to keep the original commit IDs.
+# [authors."old@example.org"]
+# name = "example-dev"
+# email = "dev@example.org"
