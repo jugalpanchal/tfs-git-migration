@@ -1,5 +1,7 @@
 # TFS Git Migration
 
+[![PyPI version](https://img.shields.io/pypi/v/tfs-git-migration)](https://pypi.org/project/tfs-git-migration/)
+
 **Move Azure DevOps source history to Git, with a backup you can restore and verify.**
 
 Use this Python command-line tool to migrate an older Team Foundation Version
