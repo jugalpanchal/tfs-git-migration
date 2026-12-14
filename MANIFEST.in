@@ -1,0 +1,3 @@
+global-exclude *
+include LICENSE MANIFEST.in README.md pyproject.toml
+recursive-include src/tfs_git_migration *.py

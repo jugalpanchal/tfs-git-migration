@@ -12,29 +12,25 @@ You control when and where to push it.
 
 | Source | What you get | Guide |
 | --- | --- | --- |
-| **TFVC** | One Git commit per changeset, with archived file versions, original timestamps, and empty-folder paths | [Migrate TFVC](docs/tfvc.md) |
-| **Git** | A bundle with the original history and a verified checkout, with optional identity mapping | [Migrate Git](docs/git.md) |
+| **TFVC** | One Git commit per changeset, with archived file versions, original timestamps, and empty-folder paths | [Migrate TFVC](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/tfvc.md) |
+| **Git** | A bundle with the original history and a verified checkout, with optional identity mapping | [Migrate Git](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/git.md) |
 
-[Try an offline demo](docs/demo.md) using a sample repository and no Azure DevOps credentials.
+[Try an offline demo](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/demo.md) using a sample repository and no Azure DevOps credentials.
 
 ## Quick start
 
 ### 1. Install
 
-You'll need **Python 3.11 or newer** and **Git 2.29 or newer**. Clone this
-repository and open a terminal in its root.
-
-```sh
-git clone https://github.com/jugalpanchal/tfs-git-migration.git
-cd tfs-git-migration
-```
+You'll need **Python 3.11 or newer** and **Git 2.29 or newer**. Open a
+terminal in the directory where you want to work and install the package in a
+virtual environment.
 
 **macOS or Linux**
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install .
+python -m pip install tfs-git-migration
 tfs-git-migration --help
 ```
 
@@ -42,7 +38,7 @@ tfs-git-migration --help
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\python.exe -m pip install tfs-git-migration
 .\.venv\Scripts\tfs-git-migration.exe --help
 ```
 
@@ -51,14 +47,14 @@ In the commands below, Windows users can run
 
 ### 2. Configure one migration
 
-Create a local folder named `migration-job` and copy **one** sample into it as
-`config.toml`.
+Create a local folder named `migration-job`. Open **one** sample below,
+select **Raw** on GitHub, and save the file in that folder as `config.toml`.
 
-- **TFVC.** Copy [the TFVC sample](examples/config.example.toml). Set
+- **TFVC.** Copy [the TFVC sample](https://github.com/jugalpanchal/tfs-git-migration/blob/main/examples/config.example.toml). Set
   `collection` and `project`, then map the source contributors to Git
   identities. Use an Azure DevOps personal access token (PAT) with **Code Read**
   for your organization. The tool prompts for it in the terminal.
-- **Git.** Copy [the Git sample](examples/git.example.toml). Set `repository`
+- **Git.** Copy [the Git sample](https://github.com/jugalpanchal/tfs-git-migration/blob/main/examples/git.example.toml). Set `repository`
   to the HTTPS or SSH clone URL. The default keeps the original Git identities
   and commit IDs. Add an `authors` table if you want to map identities.
 
@@ -66,8 +62,8 @@ Paths in the config are relative to `config.toml`. Both samples place the
 archive in `migration-job/archive` and create the Git checkout in
 `migration-job/samples-git`. Use a new directory for the checkout. Enter
 credentials only at the prompt or through the documented authentication
-options. [TFVC authentication](docs/tfvc.md#authenticate) ·
-[Git authentication](docs/git.md#authenticate)
+options. [TFVC authentication](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/tfvc.md#authenticate) ·
+[Git authentication](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/git.md#authenticate)
 
 ### 3. Export and review
 
@@ -95,7 +91,7 @@ tfs-git-migration verify --config migration-job/config.toml
 These commands work offline once the export is available. Review the
 verification result, then push the generated checkout to the destination you
 choose. Clone the destination into a new folder and run `verify --repo` against
-that copy. [Publishing and recovery guide](docs/recovery.md)
+that copy. [Publishing and recovery guide](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/recovery.md)
 
 ## Command reference
 
@@ -115,8 +111,8 @@ command.
 This tool handles checked-in source history. Azure DevOps work item databases,
 pull requests, pipelines, and permissions are outside the backup. TFVC
 conversion is designed for linear histories, and some Git repository features
-require separate handling. See [TFVC coverage](docs/coverage.md) and
-[Git requirements](docs/git.md#requirements).
+require separate handling. See [TFVC coverage](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/coverage.md) and
+[Git requirements](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/git.md#requirements).
 
-[Recovery and troubleshooting](docs/recovery.md) ·
-[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+[Recovery and troubleshooting](https://github.com/jugalpanchal/tfs-git-migration/blob/main/docs/recovery.md) ·
+[Contributing](https://github.com/jugalpanchal/tfs-git-migration/blob/main/CONTRIBUTING.md) · [Changelog](https://github.com/jugalpanchal/tfs-git-migration/blob/main/CHANGELOG.md) · [MIT License](https://github.com/jugalpanchal/tfs-git-migration/blob/main/LICENSE)

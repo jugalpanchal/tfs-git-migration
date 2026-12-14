@@ -12,8 +12,19 @@ dependencies = []
 license = "MIT"
 license-files = ["LICENSE"]
 
+[project.urls]
+Homepage = "https://github.com/jugalpanchal/tfs-git-migration"
+Documentation = "https://github.com/jugalpanchal/tfs-git-migration#readme"
+Issues = "https://github.com/jugalpanchal/tfs-git-migration/issues"
+Changelog = "https://github.com/jugalpanchal/tfs-git-migration/blob/main/CHANGELOG.md"
+
 [project.scripts]
 tfs-git-migration = "tfs_git_migration.cli:main"
 
+[tool.setuptools]
+include-package-data = false
+
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["tfs_git_migration"]
+namespaces = false

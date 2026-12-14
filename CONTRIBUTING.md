@@ -3,7 +3,8 @@
 Use synthetic fixtures. Never include real exports, credentials, personal
 configuration or private repository URLs. Keep all TFVC access read-only.
 
-From the checkout run the standard-library suite with Python 3.11+ and Git.
+To install from a checkout, run `python -m pip install .` in a virtual
+environment. Run the standard-library suite with Python 3.11+ and Git.
 
 ```sh
 PYTHONPATH=src python3 -m unittest discover -s tests -v
